@@ -42,11 +42,7 @@ jobs:
         working-directory: devdex
         run: |
           set -euo pipefail
-          if [ -d frontend ]; then
-            npx vite build frontend
-          else
-            echo "No frontend directory found — skipping Vite build."
-          fi
+          npm run frontend:build
 
       - name: Package Backend Deliverable
         run: |
