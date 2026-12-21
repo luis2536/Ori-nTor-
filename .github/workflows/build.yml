@@ -60,9 +60,13 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           set -euo pipefail
-          if [ -n "${RELEASE_KEYSTORE_BASE64}" ]; then
+          if [ -n "${RELEASE_KEYSTORE_BASE64}" ] && [ -n "${STORE_PASSWORD}" ]; then
             printf '%s' "${RELEASE_KEYSTORE_BASE64}" | tr -d '\r\n ' | base64 -d > release.keystore
-            echo "KEYSTORE_PATH=$(pwd)/release.keystore" >> "$GITHUB_ENV"
+            if keytool -list -keystore release.keystore -storepass "${STORE_PASSWORD}" >/dev/null 2>&1; then
+              echo "KEYSTORE_PATH=$(pwd)/release.keystore" >> "$GITHUB_ENV"
+            else
+              rm -f release.keystore
+            fi
           fi
           if [ -f debug.keystore.base64 ] && tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore 2>/dev/null && [ -s debug.keystore ]; then
             echo "debug.keystore decoded OK"
@@ -75,9 +79,26 @@ jobs:
 
       - name: Compile Release APK & AAB
         run: |
-          set -euo pipefail
+          set +e
           ./gradlew :app:assembleRelease :app:bundleRelease \
-            --no-daemon --parallel --build-cache --stacktrace
+            --no-daemon --parallel --build-cache --no-configuration-cache \
+            2>&1 | tee gradle-build.log
+          BUILD_EXIT=${PIPESTATUS[0]}
+          if [ "${BUILD_EXIT}" -ne 0 ]; then
+            echo "===== RESUMEN DEL ERROR ====="
+            grep -E "FAILURE:|What went wrong|Caused by:|ERROR:|> |^e: " gradle-build.log | head -n 40 || tail -n 30 gradle-build.log
+            echo "============================="
+            exit "${BUILD_EXIT}"
+          fi
+
+      - name: Upload Build Log (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-build-log
+          path: gradle-build.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload Release APK & AAB
         uses: actions/upload-artifact@v4
