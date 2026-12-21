@@ -1,20 +1,23 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.Session
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.*
 
@@ -22,33 +25,58 @@ data class SocialMessage(val id: String, val sender: String, val text: String, v
 
 @Composable
 fun SocialScreen() {
+    val sessionState by Session.state.collectAsState()
     var input by remember { mutableStateOf("") }
-    val messages = remember { mutableStateListOf(
-        SocialMessage("1", "XMR_MINER_88", "¿Alguien más con problemas en el pool?", false),
-        SocialMessage("2", "NODE_ALPHA", "Todo bien por aquí, 4200 H/s estables.", false),
-        SocialMessage("3", "Tú", "El ping está algo alto, pero minando sin problemas.", true)
-    ) }
+    val messages = remember {
+        mutableStateListOf(
+            SocialMessage("1", "CANAIMA_HOST", "Pool cooperativa activa vía Tailscale. Recuerden limitar la potencia si superan 42°C.", false),
+            SocialMessage("2", "NODO_COOP_02", "Todo estable aquí en 65% con cargador conectado. Shares sincronizando bien.", false),
+            SocialMessage("3", "NODO_COOP_03", "Activado el freno térmico automático en 43°C. Excelente la actualización.", false)
+        )
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .background(
+                Brush.verticalGradient(listOf(DarkBackground, SurfaceElevated, DarkBackground))
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Text(
-            text = "RED DE MINEROS (GLOBAL)",
-            color = TechCyan,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Default.Groups,
+                contentDescription = "Comunidad cooperativa",
+                tint = NeonGreen,
+                modifier = Modifier.size(26.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Column {
+                Text(
+                    text = "COMUNIDAD ORION THOR",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Canal cooperativo · Proyecto de cómputo social",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TechCyan
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(12.dp))
 
-        // TikTok Community Trends Highlights Card
+        // Social Impact Goal Card
         GlassCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 16.dp)
+            modifier = Modifier.fillMaxWidth(),
+            accentColor = AmberGold
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -56,87 +84,100 @@ fun SocialScreen() {
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.TrendingUp,
-                            contentDescription = "Trending",
-                            tint = NeonGreen,
-                            modifier = Modifier.size(20.dp)
+                            imageVector = Icons.Default.VolunteerActivism,
+                            contentDescription = null,
+                            tint = AmberGold,
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "TENDENCIAS VIRALES (TIKTOK)",
-                            color = TextPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            letterSpacing = 1.sp
+                            text = "META COOPERATIVA MENSUAL",
+                            color = AmberGold,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
-                    Text(
-                        text = "LIVE",
-                        color = RedAlert,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = NeonGreen.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = "PPLNS",
+                            color = NeonGreen,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "El hashtag #OrionThorMining supera las 1.8M de vistas. Cientos de usuarios están sincronizando sus dispositivos Tecno Spark y Termux mediante nuestro WebSocket local.",
-                    color = TextSecondary,
-                    fontSize = 12.sp
+                    text = "El cómputo voluntario respalda infraestructura abierta y mantenimiento del servidor Canaima Debian 13, repartiendo ganancias proporcionalmente entre todos los nodos.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                LinearProgressIndicator(
+                    progress = { 0.62f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp),
+                    color = NeonGreen,
+                    trackColor = GlassBorderSubtle
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
-                        Text("VISTAS", color = TechCyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Text("1.8M+", color = NeonGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Column {
-                        Text("CONEXIONES", color = TechCyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Text("12,420/s", color = NeonGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Column {
-                        Text("TUTORIALES", color = TechCyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        Text("340 videos", color = NeonGreen, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
+                    Text("Progreso de ronda: 62%", color = NeonGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Reparto transparente", color = TextTertiary, fontSize = 11.sp)
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
+        // Messages Feed
         GlassCard(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
+                .fillMaxWidth(),
+            accentColor = TechCyan
         ) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(messages) { msg ->
+                items(messages, key = { it.id }) { msg ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = if (msg.isMe) Arrangement.End else Arrangement.Start
                     ) {
-                        if (!msg.isMe) {
-                            Icon(Icons.Default.Person, contentDescription = null, tint = TechCyan, modifier = Modifier.size(24.dp).padding(top = 4.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
-                        Column(horizontalAlignment = if (msg.isMe) Alignment.End else Alignment.Start) {
-                            if (!msg.isMe) {
-                                Text(msg.sender, color = TechCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            }
-                            GlassCard(modifier = Modifier.padding(top = 4.dp)) {
+                        Column(
+                            modifier = Modifier.widthIn(max = 280.dp),
+                            horizontalAlignment = if (msg.isMe) Alignment.End else Alignment.Start
+                        ) {
+                            Text(
+                                text = if (msg.isMe) sessionState.workerId.ifBlank { "Tú" } else msg.sender,
+                                color = if (msg.isMe) NeonGreen else TechCyan,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Surface(
+                                shape = RoundedCornerShape(
+                                    topStart = 12.dp,
+                                    topEnd = 12.dp,
+                                    bottomStart = if (msg.isMe) 12.dp else 4.dp,
+                                    bottomEnd = if (msg.isMe) 4.dp else 12.dp
+                                ),
+                                color = if (msg.isMe) DeepCyan else SurfaceElevated
+                            ) {
                                 Text(
                                     text = msg.text,
                                     color = TextPrimary,
-                                    fontSize = 14.sp,
-                                    modifier = Modifier.padding(12.dp)
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                 )
                             }
                         }
@@ -145,8 +186,9 @@ fun SocialScreen() {
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
+        // Composer
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -154,29 +196,34 @@ fun SocialScreen() {
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it },
-                modifier = Modifier.weight(1f),
-                placeholder = { Text("Mensaje a la red...", color = TextSecondary) },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = NeonGreen,
-                    unfocusedBorderColor = GlassBorder,
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary,
-                    cursorColor = NeonGreen
-                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("social_message_input"),
+                placeholder = { Text("Escribe a la cooperativa...", color = TextTertiary) },
+                colors = orionTextFieldColors(),
                 singleLine = true
             )
             Spacer(modifier = Modifier.width(8.dp))
-            IconButton(
+            FilledIconButton(
                 onClick = {
-                    if (input.isNotBlank()) {
-                        messages.add(SocialMessage(System.currentTimeMillis().toString(), "Tú", input, true))
+                    val trimmed = input.trim()
+                    if (trimmed.isNotEmpty()) {
+                        messages.add(SocialMessage(System.currentTimeMillis().toString(), "Tú", trimmed, true))
                         input = ""
                     }
-                }
+                },
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("social_send_button"),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = NeonGreen,
+                    contentColor = DarkBackground
+                )
             ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = TechCyan)
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Enviar mensaje")
             }
         }
+
         Spacer(modifier = Modifier.height(80.dp))
     }
 }
