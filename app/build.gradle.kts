@@ -41,8 +41,10 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = true
-      isShrinkResources = true
+      // AGP 8.3.2's bundled R8 only supports Kotlin Metadata <= 2.0.0 while this project uses Kotlin 2.1.0.
+      // Keep minify/shrink disabled until AGP is upgraded to 8.7+ (proguard-rules.pro is pre-populated).
+      isMinifyEnabled = false
+      isShrinkResources = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: ""
       if (keystorePath.isNotBlank() && file(keystorePath).exists()) {

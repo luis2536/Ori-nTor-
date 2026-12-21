@@ -1,79 +1,123 @@
 name: Android CI/CD Pipeline
 
-# Build workflow updated for Syntropy Delta Labs
-# Ensures correct zero-trust CI compilation without local keystore dependencies
-
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "master" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
-    name: Build & Verify (Syntropy Delta Labs)
-    runs-on: ubuntu-latest
-    
+    name: Build & Verify Orion Thor (Debug + Release + AAB)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    env:
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false -Dfile.encoding=UTF-8"
+
     steps:
-    - name: Checkout Repository
-      uses: actions/checkout@v4
-    
-    - name: Set up JDK 17
-      uses: actions/setup-java@v4
-      with:
-        java-version: '17'
-        distribution: 'temurin'
-        cache: gradle
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-    - name: Create mock .env for CI
-      run: |
-        cp .env.example .env
-        echo "KEYSTORE_PATH=" >> .env
-        echo "STORE_PASSWORD=" >> .env
-        echo "KEY_PASSWORD=" >> .env
-        echo "KEY_ALIAS=" >> .env
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
 
-    - name: Generate debug keystore
-      run: |
-        if [ -f debug.keystore.base64 ]; then
-          echo "Decoding debug.keystore.base64..."
-          tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
-          if [ -s debug.keystore ]; then
-            echo "Successfully decoded debug.keystore (Size: $(wc -c < debug.keystore) bytes)"
-          else
-            echo "Error: Failed to decode debug.keystore or decoded file is empty."
-            exit 1
+      - name: Setup Gradle & Cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Validate & Repair Gradle Wrapper
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ] || ! unzip -t gradle/wrapper/gradle-wrapper.jar >/dev/null 2>&1; then
+            echo "gradle-wrapper.jar missing or corrupt — regenerating with Gradle 8.7..."
+            rm -f gradle/wrapper/gradle-wrapper.jar
+            gradle wrapper --gradle-version 8.7
           fi
-        else
-          echo "debug.keystore.base64 not found, generating a new one..."
-          keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" -noprompt
-        fi
+          ./gradlew --version
 
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
+      - name: Prepare CI Environment (.env)
+        run: |
+          set -euo pipefail
+          if [ -f .env.example ]; then
+            cp .env.example .env
+          else
+            touch .env
+          fi
+          grep -q '^KEYSTORE_PATH=' .env || echo "KEYSTORE_PATH=" >> .env
+          grep -q '^STORE_PASSWORD=' .env || echo "STORE_PASSWORD=" >> .env
+          grep -q '^KEY_PASSWORD=' .env || echo "KEY_PASSWORD=" >> .env
+          grep -q '^KEY_ALIAS=' .env || echo "KEY_ALIAS=" >> .env
 
-    - name: Build Debug APK (Verification & Testing)
-      run: ./gradlew assembleDebug --no-daemon
+      - name: Configure Signing Keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ -n "${RELEASE_KEYSTORE_BASE64}" ]; then
+            echo "Decoding RELEASE_KEYSTORE_BASE64 secret..."
+            printf '%s' "${RELEASE_KEYSTORE_BASE64}" | tr -d '\r\n ' | base64 -d > release.keystore
+            echo "KEYSTORE_PATH=$(pwd)/release.keystore" >> "$GITHUB_ENV"
+          fi
 
-    - name: Build Release APK
-      run: ./gradlew assembleRelease --no-daemon
-      continue-on-error: true # Evita que el pipeline falle si las llaves Keystore aún no están en los Secrets de GitHub
+          if [ -f debug.keystore.base64 ] && tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore 2>/dev/null && [ -s debug.keystore ]; then
+            echo "Decoded debug.keystore ($(wc -c < debug.keystore) bytes)"
+          else
+            echo "Generating fresh CI debug.keystore..."
+            rm -f debug.keystore
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey \
+              -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US" -noprompt
+          fi
 
-    - name: Build Release AAB
-      run: ./gradlew bundleRelease --no-daemon
-      continue-on-error: true
+      - name: Verify Android SDK & Licenses
+        run: |
+          set -euo pipefail
+          echo "ANDROID_HOME=${ANDROID_HOME:-<unset>}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-<unset>}"
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          fi
 
-    - name: Upload Debug APK Artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: app-debug-apk
-        path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Build Debug APK, Release APK & Release AAB
+        run: |
+          set -euo pipefail
+          ./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease \
+            --no-daemon --parallel --build-cache --stacktrace
 
-    - name: Upload Release Artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: app-release-unsigned
-        path: |
-          app/build/outputs/apk/release/*.apk
-          app/build/outputs/bundle/release/*.aab
-        if-no-files-found: warn
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: orion-thor-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: orion-thor-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload Release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: orion-thor-release-aab
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: warn
+          retention-days: 14
