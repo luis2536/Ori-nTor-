@@ -13,11 +13,16 @@ on:
       - '.github/workflows/deploy.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   test-and-build:
     name: Test, Build & Deploy DevDex
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout Repository
@@ -56,6 +61,7 @@ jobs:
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: JamesIves/github-pages-deploy-action@v4
         with:
+          token: ${{ secrets.GITHUB_TOKEN }}
           folder: devdex/frontend/dist
           branch: gh-pages
           clean: true
