@@ -1,0 +1,44 @@
+name: Rust Core CI/CD (orion-thor-core)
+
+on:
+  push:
+    branches: [ "main", "master" ]
+    paths:
+      - 'orion_rust_core/**'
+      - '.github/workflows/rust-build.yml'
+  pull_request:
+    branches: [ "main", "master" ]
+    paths:
+      - 'orion_rust_core/**'
+      - '.github/workflows/rust-build.yml'
+  workflow_dispatch:
+
+jobs:
+  build-rust:
+    name: Build Optimized Rust Core (x86_64 Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust Stable Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo Build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: orion_rust_core
+
+      - name: Build Release Binary (LTO Fat, opt-level 3)
+        working-directory: orion_rust_core
+        run: cargo build --release --locked || cargo build --release
+
+      - name: Upload Rust Binary Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: orion-thor-core-linux-x86_64
+          path: orion_rust_core/target/release/orion-thor-core
+          if-no-files-found: error
+          retention-days: 30

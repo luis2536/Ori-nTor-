@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Terminal
@@ -30,6 +31,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.model.Session
 import com.example.ui.screens.AITerminalScreen
 import com.example.ui.screens.AdminPanelScreen
+import com.example.ui.screens.CommandCenterScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.LoginScreen
 import com.example.ui.screens.MinerClientScreen
@@ -47,7 +49,7 @@ fun OrionNavGraph() {
     val currentRoute = navBackStackEntry?.destination?.route
     val session by Session.state.collectAsState()
 
-    val showBottomBar = currentRoute in listOf("admin", "miner", "terminal", "social", "dashboard")
+    val showBottomBar = currentRoute in listOf("admin", "command", "miner", "terminal", "social", "dashboard")
 
     Scaffold(
         containerColor = DarkBackground,
@@ -82,6 +84,19 @@ fun OrionNavGraph() {
                             colors = itemColors
                         )
                     }
+
+                    NavigationBarItem(
+                        icon = { Icon(Icons.Default.Dashboard, contentDescription = "Mando Rust y Agentes") },
+                        label = { Text("Mando") },
+                        selected = currentRoute == "command",
+                        onClick = {
+                            navController.navigate("command") {
+                                popUpTo(if (session.isAdmin) "admin" else "miner") { inclusive = false }
+                                launchSingleTop = true
+                            }
+                        },
+                        colors = itemColors
+                    )
 
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.Memory, contentDescription = "Mi Nodo") },
@@ -139,6 +154,7 @@ fun OrionNavGraph() {
             ) {
                 composable("login") { LoginScreen(navController) }
                 composable("terms") { TermsScreen(navController) }
+                composable("command") { CommandCenterScreen() }
                 composable("miner") {
                     MinerClientScreen(
                         onLogout = {
